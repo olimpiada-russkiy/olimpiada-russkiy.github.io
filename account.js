@@ -231,7 +231,7 @@ function whereNow(s) {
 
 /* ---------- Кабинет ---------- */
 function accountCard() {
-  return '<section class="card stack"><div class="eyebrow">' + (profile.role === 'teacher' ? 'Учитель' : 'Ученик' + (profile.cls ? ' · ' + esc(profile.cls) + ' класс' : '')) + '</div><h2>' + esc(profile.full_name) + '</h2><p class="muted">' + esc(user.email) + '</p><p class="sync" id="sync-note">' + esc(syncNote) + '</p><div class="row"><button type="button" class="btn small ghost" data-act="logout">Выйти</button></div></section>';
+  return '<section class="card stack"><div class="eyebrow">' + (profile.role === 'teacher' ? 'Учитель' : 'Ученик' + (profile.cls ? ' · ' + esc(profile.cls) + ' класс' : '')) + '</div><h2>' + esc(profile.full_name) + '</h2><p class="muted">' + esc(user.email) + '</p><p class="sync" id="sync-note">' + esc(syncNote) + '</p><div class="row">' + (profile.role === 'teacher' ? btn('teacher-guide', 'Инструкция для учителя', 'small') : '') + '<button type="button" class="btn small ghost" data-act="logout">Выйти</button></div></section>';
 }
 function profilePage() {
   if (profile.role === 'teacher') return cabinet();
