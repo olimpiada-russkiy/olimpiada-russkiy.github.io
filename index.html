@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ученик → эксперт → наставник</title>
+<meta name="claude:search" content="Учебный сайт для подготовки к олимпиадам по русскому языку по модели «Ученик – эксперт – наставник». Ученик проходит задания уровней A, B, C по паронимам, ударению и роду существительных, затем в тренажёре ищет ошибки в заданиях, составленных ИИ, и получает сертификат. Ученики и учителя входят по почте и паролю; учитель в своём кабинете видит этап и ошибки каждого своего ученика. Есть методический раздел с моделью, годовым планом и промптами. Удобен на телефоне, оформлен как горное восхождение.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* Идея: горное восхождение. Тёмно-синие чернила, белые карточки, золото только для достижений;
+   три ступени (ученик, эксперт, наставник) всегда зелёная, янтарная и коралловая. Мобильная вёрстка первична. */
+:root{
+  --bg:#F2F5F9; --surface:#FFFFFF; --surface-2:#F7F9FC; --ink:#11233F; --muted:#586981; --line:#DAE2EC;
+  --primary:#1B3A6B; --on-primary:#FFFFFF; --gold:#F2B705; --gold-ink:#6B4E00;
+  --s1:#DFF1E1; --s1-ink:#1F6A3F; --s2:#FFF0C4; --s2-ink:#7A5800; --s3:#FDE2D4; --s3-ink:#A4461F;
+  --ok:#DFF1E1; --ok-ink:#1F6A3F; --bad:#FDE3E0; --bad-ink:#A12A1E;
+  --display:"Unbounded","Golos Text",Arial,sans-serif; --body:"Golos Text","Segoe UI",Arial,sans-serif;
+  --radius:16px; --shadow:0 1px 2px rgba(17,35,63,.06),0 8px 24px rgba(17,35,63,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#0C1524; --surface:#142036; --surface-2:#1A2942; --ink:#E9EFF9; --muted:#9DAEC6; --line:#283853;
+  --primary:#8FB0FF; --on-primary:#0C1524; --gold:#F5C63C; --gold-ink:#F5C63C;
+  --s1:#173626; --s1-ink:#9EDDB2; --s2:#3A3010; --s2-ink:#F3D06A; --s3:#40261A; --s3-ink:#F6B898;
+  --ok:#173626; --ok-ink:#9EDDB2; --bad:#431D1A; --bad-ink:#FFB1A8;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0C1524; --surface:#142036; --surface-2:#1A2942; --ink:#E9EFF9; --muted:#9DAEC6; --line:#283853;
+  --primary:#8FB0FF; --on-primary:#0C1524; --gold:#F5C63C; --gold-ink:#F5C63C;
+  --s1:#173626; --s1-ink:#9EDDB2; --s2:#3A3010; --s2-ink:#F3D06A; --s3:#40261A; --s3-ink:#F6B898;
+  --ok:#173626; --ok-ink:#9EDDB2; --bad:#431D1A; --bad-ink:#FFB1A8;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);overflow-wrap:anywhere}
+img{max-width:100%;display:block}
+a{color:inherit}
+button,input,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{margin:0;text-wrap:balance;line-height:1.2}
+h1{font:700 clamp(22px,5.2vw,34px)/1.18 var(--display);letter-spacing:-.02em}
+h2{font:700 clamp(18px,4vw,22px)/1.25 var(--body)}
+h3{font:700 17px/1.3 var(--body)}
+p{margin:0}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
+
+/* Шапка и навигация */
+.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{max-width:1080px;margin:auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;min-width:0}
+.brand svg{flex:none}
+.brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav{display:flex;gap:4px}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 14px;border-radius:10px;text-decoration:none;font-weight:600;font-size:15px;color:var(--muted)}
+.nav a svg{display:none;width:22px;height:22px}
+.nav a.on{background:var(--surface-2);color:var(--primary)}
+main{max-width:1080px;margin:auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:20px}
+main.narrow{max-width:760px}
+footer{max-width:1080px;margin:auto;padding:20px 16px 32px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer b{color:var(--ink)}
+@media (max-width:720px){
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:0}
+  .nav a{flex:1;padding:6px 0;font-size:11px;border-radius:12px;min-width:0}
+  .nav a svg{display:block}
+  footer{padding-bottom:96px}
+}
+
+/* Общие элементы */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted);font-size:14px}
+.lead{color:var(--muted);max-width:65ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 20px;border-radius:12px;border:1px solid var(--primary);background:var(--primary);color:var(--on-primary);font-weight:700;text-decoration:none;cursor:pointer;text-align:center}
+.btn.ghost{background:transparent;color:var(--primary);border-color:var(--line)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#3D2C00}
+.btn.small{min-height:40px;padding:8px 14px;font-size:14px}
+.btn:hover{filter:brightness(1.06)}
+.btn[disabled]{opacity:.5;cursor:default}
+.back{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-weight:600;text-decoration:none;font-size:15px;min-height:40px}
+.pill{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;background:var(--surface-2);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.pill.done{background:var(--ok);color:var(--ok-ink);border-color:transparent}
+.pill.cur{background:var(--s2);color:var(--s2-ink);border-color:transparent}
+.st-0{background:var(--s1);color:var(--s1-ink)} .st-1{background:var(--s2);color:var(--s2-ink)} .st-2{background:var(--s3);color:var(--s3-ink)}
+.msg{padding:12px 14px;border-radius:12px;font-weight:500}
+.msg.ok{background:var(--ok);color:var(--ok-ink)} .msg.bad{background:var(--bad);color:var(--bad-ink)} .msg.up{background:var(--s2);color:var(--s2-ink)}
+.bar{height:8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.medal{width:56px;height:64px;flex:none}
+.ico{width:22px;height:22px;flex:none}
+figure{margin:0}
+figure img{border-radius:var(--radius);width:100%}
+figcaption{margin-top:8px;color:var(--muted);font-size:14px}
+input[type=text],input[type=email],input[type=password],select,textarea{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-size:16px}
+textarea{min-height:120px;resize:vertical}
+label.field{display:flex;flex-direction:column;gap:6px;font-weight:600}
+
+/* Главная */
+.hero{position:relative;border-radius:22px;overflow:hidden;min-height:clamp(300px,52vw,420px);display:flex;align-items:flex-end;background:#16304f;color:#fff}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,22,40,.15) 0%,rgba(10,22,40,.55) 45%,rgba(10,22,40,.92) 100%)}
+.hero-in{position:relative;z-index:1;padding:clamp(18px,4vw,36px);display:flex;flex-direction:column;gap:12px;width:100%}
+.hero .eyebrow{color:#FFE08A}
+.hero h1{font-size:clamp(24px,6.4vw,46px);color:#fff}
+.hero p{max-width:56ch;color:#E3EBF7}
+.hero .row{margin-top:6px}
+.hero .btn.ghost{color:#fff;border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.08)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.step{border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:6px}
+.step .num{font:700 13px/1 var(--display);opacity:.8}
+.step b{font:700 20px/1.2 var(--body)}
+.entry{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.entry a{text-decoration:none;display:flex;flex-direction:column;gap:6px}
+.entry a b{font-size:17px}
+.entry a .go{margin-top:auto;color:var(--primary);font-weight:700}
+@media (max-width:720px){.steps,.entry{grid-template-columns:1fr}.step{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}.step b{font-size:18px}}
+
+/* Маршрут ученика */
+.me{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.me .grow{flex:1;min-width:180px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);font-weight:600;cursor:pointer}
+.chip.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.next{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.next + .next{border-top:1px solid var(--line);padding-top:12px}
+.ladder{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ladder div{border-radius:12px;padding:10px 12px;border:1px dashed var(--line);color:var(--muted);font-size:14px;display:flex;flex-direction:column;gap:2px}
+.ladder div.on{border-style:solid;border-color:transparent}
+.ladder b{font-size:15px}
+.topics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.topic{text-decoration:none;display:flex;flex-direction:column;gap:10px}
+@media (max-width:720px){.topics{grid-template-columns:1fr}.ladder{grid-template-columns:1fr}}
+.zone{border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);overflow:hidden}
+.zone > header{padding:12px 16px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.zone > header b{font-size:17px}
+.zone > header span{font-size:14px;opacity:.9}
+.zone.closed > header{background:var(--surface-2);color:var(--muted)}
+.cells{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px}
+@media (max-width:720px){.cells{grid-template-columns:1fr 1fr}}
+.cell{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);text-decoration:none;min-height:60px;font-size:14px;font-weight:600;line-height:1.3}
+.cell .dot{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--surface);border:1px solid var(--line)}
+.cell.done .dot{background:var(--ok);color:var(--ok-ink);border-color:transparent}
+.cell.open{border-color:var(--gold);background:var(--surface)}
+.cell.open .dot{background:var(--gold);color:#3D2C00;border-color:transparent}
+.cell.locked{color:var(--muted);opacity:.75}
+.cell small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+
+/* Задание */
+.question{font-size:clamp(17px,4.2vw,20px);font-weight:600;line-height:1.4}
+.rule{background:var(--surface-2);border-left:4px solid var(--gold);border-radius:0 12px 12px 0;padding:12px 14px}
+.rule b{display:block;margin-bottom:4px}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--surface);cursor:pointer;min-height:56px;font-weight:500}
+.opt input{width:20px;height:20px;flex:none;accent-color:var(--primary)}
+.opt:has(input:checked){border-color:var(--primary)}
+.opt.right{border-color:var(--ok-ink);background:var(--ok);color:var(--ok-ink)}
+.kv{display:flex;flex-direction:column;gap:10px}
+.kv div b{display:block;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.pick{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;min-height:52px}
+.pick input{width:20px;height:20px;flex:none;accent-color:var(--primary)}
+.pick.ok{background:var(--ok);color:var(--ok-ink);border-color:transparent}
+.rate{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seg{display:flex;gap:6px}
+.seg button{width:46px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;cursor:pointer}
+.seg button.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+
+/* Вход, профиль, кабинет учителя */
+.tabs2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tabs2 button{min-height:44px;border:0;border-radius:10px;background:transparent;font-weight:700;cursor:pointer;color:var(--muted)}
+.tabs2 button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.linkbtn{background:none;border:0;padding:0;color:var(--primary);font-weight:600;text-decoration:underline;cursor:pointer;min-height:40px;text-align:left}
+.demo{background:var(--s2);color:var(--s2-ink);border-radius:12px;padding:10px 14px;font-size:14px}
+.sync{font-size:13px;color:var(--muted)}
+.pupils{display:flex;flex-direction:column;gap:10px}
+.pupil{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;text-decoration:none}
+.pupil .stats{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.errs{display:flex;flex-direction:column;gap:8px}
+.err{border-left:4px solid var(--bad-ink);background:var(--surface-2);border-radius:0 12px 12px 0;padding:10px 12px;font-size:15px;display:flex;flex-direction:column;gap:2px}
+.err small{color:var(--muted)}
+.err s{color:var(--bad-ink)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:720px){.grid3{grid-template-columns:1fr}}
+
+/* Результат и сертификат */
+.center{text-align:center;align-items:center}
+.big{font:700 clamp(34px,9vw,52px)/1 var(--display);font-variant-numeric:tabular-nums}
+.cert{border:2px solid var(--gold);background:var(--surface);border-radius:20px;padding:24px 18px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.cert .who{font:700 clamp(20px,5.4vw,28px)/1.2 var(--display)}
+.report pre{margin:0;white-space:pre-wrap;font:14px/1.5 var(--body);background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px}
+
+/* Раздел учителя */
+.subnav{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.subnav a{flex:none;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);text-decoration:none;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+.subnav a.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.prose{display:flex;flex-direction:column;gap:14px;max-width:72ch}
+.prose ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.note{background:var(--surface);border-left:4px solid var(--gold);border-radius:0 12px 12px 0;padding:14px 16px}
+.warn{background:var(--s2);color:var(--s2-ink);border-radius:12px;padding:14px 16px}
+.roles{display:flex;flex-direction:column;gap:8px}
+.roles div{border-radius:12px;padding:12px 14px}
+.roles b{display:block}
+.month{display:flex;flex-direction:column;gap:8px}
+.month .r{border-radius:10px;padding:8px 12px;font-size:15px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+thead th{background:var(--surface-2)}
+td:empty{height:34px;min-width:44px}
+.lines{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.lines div{font-size:14px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:22px}
+@media (max-width:720px){.lines{grid-template-columns:1fr}}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tile{border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:4px}
+.tile strong{font:700 40px/1 var(--display)}
+.honors{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:720px){.tiles,.honors{grid-template-columns:1fr}.tile{flex-direction:row;align-items:center;gap:14px}}
+.place{display:inline-flex;align-items:center;gap:4px;font-weight:700;white-space:nowrap}
+.place svg{width:18px;height:20px}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.awards button{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;text-align:left;font-size:13px;font-weight:600}
+.awards img{aspect-ratio:1.42;object-fit:cover;border-radius:8px;width:100%}
+dialog{border:0;border-radius:16px;padding:0;width:min(96vw,1100px);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(8,16,30,.8)}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px}
+.dlg-body{overflow:auto;max-height:78vh;background:var(--surface-2)}
+.dlg-body img{margin:auto;max-height:76vh;border-radius:0}
+.dyn{display:grid;grid-template-columns:minmax(110px,1fr) 2fr;gap:8px 12px;align-items:center}
+.dyn .bars{display:flex;flex-direction:column;gap:4px}
+.dyn .b{height:22px;border-radius:0 6px 6px 0;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-weight:700;font-size:13px;min-width:28px}
+.dyn .b.a{background:var(--line);color:var(--ink)} .dyn .b.z{background:var(--primary);color:var(--on-primary)}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--line)}
+.legend span + span i{background:var(--primary)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#home">
+      <svg width="40" height="32" viewBox="0 0 46 36" aria-hidden="true"><path fill="#1B3A6B" d="M1 32 17 7l8 12 5-8 15 21Z"/><path fill="#EAF4FB" d="m11 17 6-10 6 10-6-3Z"/><path fill="#F2B705" d="M17 8V1h12l-4 3 4 3H18v1Z"/></svg>
+      <span>Олимпиадная мастерская</span>
+    </a>
+    <nav class="nav" aria-label="Основное меню">
+      <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></svg>Главная</a>
+      <a href="#student" data-tab="student"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20 10 5l5 8 3-5 5 12Z"/></svg>Ученик</a>
+      <a href="#traps" data-tab="traps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10l2 2 4-4"/></svg>Тренажёр</a>
+      <a href="#teacher" data-tab="teacher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8 12 3l10 5-10 5ZM6 11v5q6 5 12 0v-5"/></svg>Учителю</a>
+      <a href="#profile" data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Кабинет</a>
+    </nav>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer>
+  <b>Бегенова Алтынгуль Кайрлыбаевна</b><br>
+  Учитель русского языка и литературы, педагог-эксперт<br>
+  КГУ «Областной специализированный лицей-интернат «БІЛІМ-ИННОВАЦИЯ» для одарённых детей», г. Петропавловск.
+</footer>
+
+<dialog id="scan" aria-labelledby="scan-title">
+  <div class="dlg-head"><strong id="scan-title"></strong><button type="button" class="btn small ghost" data-act="scan-close">Закрыть</button></div>
+  <div class="dlg-body"><img alt=""></div>
+</dialog>
+
+<script src="data.js"></script>
+<script src="account.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
