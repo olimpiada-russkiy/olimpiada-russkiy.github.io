@@ -150,7 +150,7 @@ let form = { role: 'student', cls: '', teacher: '' };
 function demoNote() { return isDemo() ? '<p class="demo"><b>Демо-режим.</b> База данных ещё не подключена: аккаунты и результаты хранятся только в этом браузере.</p>' : ''; }
 function authScreen() {
   if (recovering) {
-    return '<h1>Новый пароль</h1><section class="card stack"><label class="field" for="auth-pass">Новый пароль<input type="password" id="auth-pass" autocomplete="new-password" minlength="6"></label><div id="auth-msg">' + authMsg + '</div><button type="button" class="btn" data-act="new-pass"' + (busy ? ' disabled' : '') + '>Сохранить пароль</button></section>';
+    return '<h1>Новый пароль</h1><section class="card stack"><label class="field" for="auth-pass">Новый пароль<input type="password" id="auth-pass" autocomplete="new-password" minlength="6"></label>' + '<label class="row muted" for="auth-show"><input type="checkbox" id="auth-show" style="width:18px;height:18px"> Показать пароль</label>' + '<div id="auth-msg">' + authMsg + '</div><button type="button" class="btn" data-act="new-pass"' + (busy ? ' disabled' : '') + '>Сохранить пароль</button></section>';
   }
   const reg = authMode === 'register';
   if (bootError) return '<h1>Нет связи с базой</h1><p class="msg bad">' + esc(bootError) + '</p>';
@@ -158,7 +158,8 @@ function authScreen() {
     '<section class="card stack"><div class="tabs2" role="tablist"><button type="button" role="tab" class="' + (reg ? '' : 'on') + '" data-act="auth-mode" data-v="login">Вход</button><button type="button" role="tab" class="' + (reg ? 'on' : '') + '" data-act="auth-mode" data-v="register">Регистрация</button></div>' +
     '<label class="field" for="auth-email">Почта<input type="email" id="auth-email" autocomplete="email" inputmode="email" placeholder="name@mail.com"></label>' +
     '<label class="field" for="auth-pass">Пароль<input type="password" id="auth-pass" autocomplete="' + (reg ? 'new-password' : 'current-password') + '" minlength="6"></label>' +
-    (reg ? '<p class="muted">Пароль не короче 6 символов. После регистрации укажешь, кто ты: ученик или учитель.</p>' : '') +
+    '<label class="row muted" for="auth-show"><input type="checkbox" id="auth-show" style="width:18px;height:18px"> Показать пароль</label>' +
+    (reg ? '<p class="muted">Пароль не короче 6 символов. Придумай свой и запиши его: если телефон предложит «надёжный пароль», ты его не запомнишь. После регистрации укажешь, кто ты: ученик или учитель.</p>' : '') +
     '<div id="auth-msg">' + authMsg + '</div><button type="button" class="btn" data-act="auth-go"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Подождите…' : reg ? 'Зарегистрироваться' : 'Войти') + '</button>' +
     (!reg && !isDemo() ? '<button type="button" class="linkbtn" data-act="auth-reset">Забыли пароль?</button>' : '') + '</section>';
 }
@@ -296,3 +297,5 @@ function accountClick(act, el) {
   else return false;
   return true;
 }
+
+document.addEventListener('change', e => { if (e.target.id === 'auth-show') { const f = document.querySelector('#auth-pass'); if (f) f.type = e.target.checked ? 'text' : 'password'; } });
