@@ -33,7 +33,7 @@ const FLAG = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M
 /* ---------- Маршрут ученика: состояние ---------- */
 function rtDone(t, i) { const m = me(); return !!(m && m.done[t + '-' + i]); }
 function levelOf(i) { return Math.floor(i / 4); }
-function rtOpen(t, i) { return i === 0 || rtDone(t, i - 1); }
+function rtOpen(t, i) { return isTeacher() || i === 0 || rtDone(t, i - 1); }
 function levelDone(t, l) { return [0, 1, 2, 3].every(k => rtDone(t, l * 4 + k)); }
 function topicCount(t) { return ROUTE[t].tasks.filter((_, i) => rtDone(t, i)).length; }
 function rtCount() { return ROUTE.reduce((a, _, t) => a + topicCount(t), 0); }
@@ -62,7 +62,7 @@ function nextTask() {
 function trapState() { const m = me(); return m ? (m.traps ??= {}) : {}; }
 function entry(i) { const s = trapState(); return s[i] ??= { marks: [], scores: [null, null, null, null], note: '', checked: false }; }
 function trapDone(i) { return !!trapState()[i]?.solved; }
-function trapOpen(i) { return i === 0 || trapDone(i - 1); }
+function trapOpen(i) { return isTeacher() || i === 0 || trapDone(i - 1); }
 function trapCount() { return TRAPS.filter((_, i) => trapDone(i)).length; }
 function scoreSum(s) { return s.scores.reduce((a, b) => a + (b ?? 0), 0); }
 function trapTypes(i) { return TRAPS[i]['Типы'].replace(/\.$/, '').split(', '); }
@@ -75,13 +75,13 @@ function home() {
   return '<section class="hero"><img src="img/hero.webp" alt="Горная долина с зелёными склонами, елями и скалистой вершиной под облаками" fetchpriority="high">' +
     '<div class="hero-in"><div class="eyebrow">Русский язык · 7–11 классы</div><h1>Ученик → эксперт → наставник</h1>' +
     '<p>Трёхступенчатая модель развития одарённых учащихся в разновозрастной олимпиадной группе</p>' +
-    '<div class="row">' + btn('student', 'Я ученик: начать восхождение', 'gold') + btn('teacher', 'Я учитель', 'ghost') + '</div></div></section>' +
+    '<div class="row">' + btn('student', 'Я ученик: начать восхождение', 'gold') + (isStudent() ? '' : btn('teacher', 'Я учитель', 'ghost')) + '</div></div></section>' +
     '<h2>Три ступени развития</h2><div class="steps">' + STAGES.map((s, i) => '<article class="step st-' + i + '"><span class="num">Ступень ' + (i + 1) + '</span><b>' + s + '</b><span>' + STAGE_NOTES[i] + '</span></article>').join('') + '</div>' +
     '<p class="lead">Группа 7-11 классов работает как «школа внутри школы»: ученик учится, затем проверяет задания, созданные искусственным интеллектом, затем готовит младших. Выпускники уходят – опыт остаётся.</p>' +
     '<div class="entry">' +
     '<a class="card" href="#student"><b>Маршрут ученика</b><span class="muted">3 темы: паронимы, ударение, род существительных. В каждой 12 заданий уровней A, B и C.</span><span class="go">Начать →</span></a>' +
     '<a class="card" href="#traps"><b>Тренажёр «Ловушки ИИ»</b><span class="muted">12 заданий, которые составил ИИ. В каждом есть ошибки: найди их как эксперт.</span><span class="go">Открыть →</span></a>' +
-    '<a class="card" href="#teacher"><b>Методическое пособие</b><span class="muted">Модель, годовой план, промпты, инструменты и результаты группы.</span><span class="go">Для учителя →</span></a></div>' +
+    (isStudent() ? '' : '<a class="card" href="#teacher"><b>Методическое пособие</b><span class="muted">Модель, годовой план, промпты, инструменты и результаты группы.</span><span class="go">Для учителя →</span></a>') + '</div>' +
     '<figure><img src="img/group.webp" loading="lazy" alt="Четыре ученицы обсуждают задание за общим столом"><figcaption>Олимпиадная группа за работой</figcaption></figure>';
 }
 
@@ -121,7 +121,7 @@ function studentHome() {
 }
 function topicPage(t) {
   const x = ROUTE[t];
-  let h = back('student', 'Ко всем темам') + '<div class="eyebrow">' + esc(myName()) + ' · Тема</div><h1>' + esc(x.topic) + '</h1><p class="lead">Пройди все задания уровня A – откроется уровень B, затем C.</p>';
+  let h = back('student', 'Ко всем темам') + '<div class="eyebrow">' + esc(myName()) + ' · Тема</div><h1>' + esc(x.topic) + '</h1><p class="lead">Пройди все задания уровня A – откроется уровень B, затем C.</p>' + (isTeacher() ? '<p class="msg up">Вы вошли как учитель: все уровни и задания открыты сразу.</p>' : '');
   LEVELS.forEach((L, l) => {
     const closed = !rtOpen(t, l * 4), done = levelDone(t, l);
     h += '<section class="zone' + (closed ? ' closed' : '') + '"><header class="' + (closed ? '' : 'st-' + l) + '"><b>' + (done ? '✓ ' : closed ? '🔒 ' : '') + ZONES[l][0] + '</b><span>' + ZONES[l][1] + (closed ? ' · откроется после уровня ' + LEVELS[l - 1] : '') + '</span></header><div class="cells">';
@@ -147,6 +147,7 @@ function taskPage(t, i) {
     '<section class="rule"><b>Правило</b><p>' + esc(q.rule) + '</p></section>' +
     '<h2>Выбери правильный ответ</h2><div class="opts" role="radiogroup" aria-label="Варианты ответа">' + ord.map(o =>
       '<label class="opt' + (done && o === 0 ? ' right' : '') + '"><input type="radio" name="answer" value="' + o + '" ' + (done ? 'disabled ' + (o === 0 ? 'checked' : '') : '') + '><span>' + esc(q.o[o]) + '</span></label>').join('') + '</div>';
+  if (isTeacher() && !done) h += '<p class="msg up"><b>Для учителя.</b> Верный ответ: ' + esc(q.o[0]) + '</p>';
   if (!done) {
     h += '<div id="task-msg">' + (fb && !fb.ok ? '<p class="msg bad" role="alert"><b>Доработай!</b> Ответ неверный. Перечитай правило и попробуй ещё раз.</p>' : '') + '</div><button type="button" class="btn" data-act="check" data-t="' + t + '" data-i="' + i + '">Проверить</button>';
   } else {
@@ -163,12 +164,12 @@ function taskPage(t, i) {
 function trapsList() {
   const current = TRAPS.findIndex((_, i) => !trapDone(i)), n = trapCount();
   return '<h1>Тренажёр «Ловушки ИИ»</h1><p class="muted">Проходит: <b>' + esc(myName()) + '</b></p>' +
-    '<p class="lead">Перед тобой 12 заданий, которые составил искусственный интеллект. В каждом есть ошибки. Твоя задача – стать экспертом: найти ошибки, исправить их и обосновать правилом. Этапы открываются по очереди: следующий – только после того, как ты верно определишь ошибки в текущем.</p>' +
+    '<p class="lead">Перед тобой 12 заданий, которые составил искусственный интеллект. В каждом есть ошибки. Твоя задача – стать экспертом: найти ошибки, исправить их и обосновать правилом. Этапы открываются по очереди: следующий – только после того, как ты верно определишь ошибки в текущем.</p>' + (isTeacher() ? '<p class="msg up">Вы вошли как учитель: все этапы и разборы открыты сразу.</p>' : '') +
     '<section class="card stack"><div class="row between"><b>Высота: ' + n + ' из 12</b>' + (n === 12 ? btn('result', 'Мой результат', 'small') : '') + '</div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="12" aria-valuenow="' + n + '"><i style="width:' + Math.round(n / 12 * 100) + '%"></i></div></section>' +
     TERRAIN.map((zone, g) => '<section class="zone"><header class="st-' + g + '"><b>' + zone + '</b><span>этапы ' + (g * 4 + 1) + '–' + (g * 4 + 4) + ' · ' + TRAP_GROUPS[g] + '</span></header><div class="cells">' +
       TRAPS.slice(g * 4, g * 4 + 4).map((t, k) => {
-        const i = g * 4 + k, s = trapDone(i) ? 'done' : i === current ? 'open' : 'locked';
-        const inner = '<span class="dot">' + (s === 'done' ? '✓' : s === 'locked' ? '🔒' : i + 1) + '</span><span><small>Этап ' + (i + 1) + (s === 'done' ? ' · пройден' : s === 'open' ? ' · текущий' : ' · закрыт') + '</small>' + esc(t.title) + '</span>';
+        const i = g * 4 + k, s = trapDone(i) ? 'done' : trapOpen(i) ? 'open' : 'locked';
+        const inner = '<span class="dot">' + (s === 'done' ? '✓' : s === 'locked' ? '🔒' : i + 1) + '</span><span><small>Этап ' + (i + 1) + (s === 'done' ? ' · пройден' : s === 'locked' ? ' · закрыт' : i === current ? ' · текущий' : ' · открыт') + '</small>' + esc(t.title) + '</span>';
         return s === 'locked' ? '<span class="cell locked" title="Откроется после прохождения предыдущего этапа">' + inner + '</span>' : '<a class="cell ' + s + '" href="#trap-' + (i + 1) + '">' + inner + '</a>';
       }).join('') + '</div></section>').join('');
 }
@@ -186,6 +187,8 @@ function trapPage(i) {
     '<h2>Какие ошибки ты нашёл?</h2><div class="stack">' + TYPE_LABELS.map((label, k) =>
       '<label class="pick' + (ok && s.marks.includes(k) ? ' ok' : '') + '"><input type="checkbox" data-k="' + k + '" data-i="' + i + '" ' + (s.marks.includes(k) ? 'checked' : '') + (ok ? ' disabled' : '') + '><span>' + label + '</span></label>').join('') + '</div>' +
     '<label class="field" for="trap-note">Что не так и как исправить? Назови правило<textarea id="trap-note" data-i="' + i + '">' + esc(s.note) + '</textarea></label>';
+  if (isTeacher() && !ok) h += '<section class="card stack"><h2>Разбор для учителя</h2><div class="kv"><div><b>Типы ошибок</b>' + esc(t['Типы'].replace(/\.$/, '')) + '</div>' +
+    [['Что найдено', 'Что найдено'], ['Правило', 'Правило'], ['Исправлено', 'Исправленный вариант']].map(([k, label]) => '<div><b>' + label + '</b>' + esc(t[k]) + '</div>').join('') + '</div></section>';
   if (!ok) {
     h += '<div id="trap-msg">' + (wrong ? '<p class="msg bad" role="alert"><b>Доработай!</b> Ты нашёл не все ошибки или отметил лишнее. Перечитай задание, ключ и дескриптор и попробуй ещё раз.' + (s.tries > 1 ? ' Попытка ' + s.tries + '.' : '') + '</p>' : '') + '</div><button type="button" class="btn" data-act="trap-check" data-i="' + i + '">Проверить</button>';
   } else {
@@ -281,7 +284,9 @@ function parse() {
   return { v: 'home', tab: 'home' };
 }
 function render() {
-  const r = parse();
+  let r = parse();
+  if (r.v === 'teacher' && isStudent()) r = { v: 'home', tab: 'home' };
+  document.querySelector('.nav a[data-tab=teacher]').hidden = isStudent();
   document.querySelectorAll('.nav a').forEach(a => { const on = a.dataset.tab === r.tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   touch();
   const personal = ['student', 'topic', 'q', 'traps', 'trap', 'result', 'profile', 'pupil'].includes(r.v);

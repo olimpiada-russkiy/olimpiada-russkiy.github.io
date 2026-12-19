@@ -16,6 +16,8 @@ let bootError = '';
 
 function me() { return profile ? prog : null; }
 function myName() { return profile ? profile.full_name : ''; }
+function isTeacher() { return !!profile && profile.role === 'teacher'; }
+function isStudent() { return !!profile && profile.role === 'student'; }
 const isDemo = () => !(BACKEND.supabaseUrl && BACKEND.supabaseKey);
 
 /* ---------- Демо-хранилище ---------- */
