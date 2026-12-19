@@ -60,6 +60,9 @@ let sb = null;
 function fail(error) {
   const msg = error.message || String(error);
   const known = { 'Invalid login credentials': 'Неверная почта или пароль.', 'User already registered': 'Эта почта уже зарегистрирована. Войди с паролем.', 'Email not confirmed': 'Почта ещё не подтверждена. Открой письмо и перейди по ссылке.' };
+  if (/rate limit|security purposes/i.test(msg)) throw new Error('Писем отправлено слишком много. Подожди час и попробуй снова.');
+  if (/expired|invalid|not found/i.test(msg) && /token|link|otp/i.test(msg)) throw new Error('Ссылка уже использована или устарела. Запроси новое письмо и не открывай ссылку из него, а скопируй её.');
+  if (/different from the old/i.test(msg)) throw new Error('Новый пароль совпадает со старым. Придумай другой.');
   throw new Error(known[msg] || (/at least 6/.test(msg) ? 'Пароль должен быть не короче 6 символов.' : 'Не получилось: ' + msg));
 }
 const remote = {
@@ -88,6 +91,17 @@ const remote = {
   },
   async signOut() { await sb.auth.signOut(); },
   async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] }); if (error) fail(error); },
+  async recoverWithLink(link, password) {
+    let text = link.trim();
+    for (let k = 0; k < 3 && /%[0-9a-f]{2}/i.test(text); k++) { try { text = decodeURIComponent(text); } catch (e) { break; } }
+    const m = /[?&]token(?:_hash)?=([A-Za-z0-9_-]+)/.exec(text);
+    if (!m) throw new Error('Это не похоже на ссылку из письма. Скопируй ссылку «Reset password» целиком и вставь её сюда.');
+    const { data, error } = await sb.auth.verifyOtp({ token_hash: m[1], type: 'recovery' });
+    if (error) fail(error);
+    const { error: e2 } = await sb.auth.updateUser({ password });
+    if (e2) fail(e2);
+    return { id: data.user.id, email: data.user.email };
+  },
   async newPassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) fail(error); },
   async getProfile() { const { data, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle(); if (error) fail(error); return data; },
   async saveProfile(p) { const { data, error } = await sb.from('profiles').upsert({ id: user.id, ...p }).select().single(); if (error) fail(error); return data; },
@@ -145,12 +159,21 @@ async function boot() {
 }
 
 /* ---------- Экраны входа ---------- */
-let authMode = 'login', authMsg = '', busy = false;
+let authMode = 'login', authMsg = '', busy = false, recoverEmail = '';
 let form = { role: 'student', cls: '', teacher: '' };
 function demoNote() { return isDemo() ? '<p class="demo"><b>Демо-режим.</b> База данных ещё не подключена: аккаунты и результаты хранятся только в этом браузере.</p>' : ''; }
 function authScreen() {
   if (recovering) {
     return '<h1>Новый пароль</h1><section class="card stack"><label class="field" for="auth-pass">Новый пароль<input type="password" id="auth-pass" autocomplete="new-password" minlength="6"></label>' + '<label class="row muted" for="auth-show"><input type="checkbox" id="auth-show" style="width:18px;height:18px"> Показать пароль</label>' + '<div id="auth-msg">' + authMsg + '</div><button type="button" class="btn" data-act="new-pass"' + (busy ? ' disabled' : '') + '>Сохранить пароль</button></section>';
+  }
+  if (authMode === 'recover') {
+    return '<h1>Сброс пароля</h1><section class="card stack"><p>Письмо отправлено на <b>' + esc(recoverEmail) + '</b>. Ссылку из письма <b>не открывай</b>, а скопируй:</p>' +
+      '<ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px"><li>Открой письмо «Reset your password».</li><li>Нажми и удерживай ссылку <b>Reset password</b>.</li><li>Выбери «Скопировать ссылку».</li><li>Вернись сюда и вставь её в поле ниже.</li></ol>' +
+      '<label class="field" for="rec-link">Ссылка из письма<textarea id="rec-link" style="min-height:84px" placeholder="https://…supabase.co/auth/v1/verify?token=…"></textarea></label>' +
+      '<label class="field" for="auth-pass">Новый пароль<input type="password" id="auth-pass" autocomplete="new-password" minlength="6"></label>' +
+      '<label class="row muted" for="auth-show"><input type="checkbox" id="auth-show" style="width:18px;height:18px"> Показать пароль</label>' +
+      '<div id="auth-msg">' + authMsg + '</div><button type="button" class="btn" data-act="rec-go"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Подождите…' : 'Сохранить новый пароль') + '</button>' +
+      '<button type="button" class="linkbtn" data-act="auth-mode" data-v="login">Назад ко входу</button></section>';
   }
   const reg = authMode === 'register';
   if (bootError) return '<h1>Нет связи с базой</h1><p class="msg bad">' + esc(bootError) + '</p>';
@@ -268,7 +291,13 @@ function accountClick(act, el) {
   else if (act === 'auth-reset') {
     const email = val('#auth-email').toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) return say('Сначала напиши свою почту в поле выше.'), true;
-    run(async () => { await store.resetPassword(email); authMsg = '<p class="msg ok">Письмо для смены пароля отправлено на ' + esc(email) + '.</p>'; });
+    run(async () => { await store.resetPassword(email); recoverEmail = email; authMode = 'recover'; authMsg = ''; });
+  }
+  else if (act === 'rec-go') {
+    const link = val('#rec-link'), pass = document.querySelector('#auth-pass').value;
+    if (!link) return say('Вставь ссылку из письма.'), true;
+    if (pass.length < 6) return say('Пароль должен быть не короче 6 символов.'), true;
+    run(async () => { const u = await store.recoverWithLink(link, pass); recovering = false; await enter(u); authMode = 'login'; authMsg = ''; });
   }
   else if (act === 'new-pass') {
     const pass = document.querySelector('#auth-pass').value;

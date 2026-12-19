@@ -363,6 +363,6 @@ document.addEventListener('change', e => {
   const msg = document.querySelector('#trap-msg'); if (msg) msg.innerHTML = '';
 });
 document.addEventListener('input', e => { if (e.target.id === 'trap-note') { entry(+e.target.dataset.i).note = e.target.value; save(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['auth-pass', 'auth-email'].includes(e.target.id)) document.querySelector('[data-act=auth-go], [data-act=new-pass]')?.click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['auth-pass', 'auth-email'].includes(e.target.id)) document.querySelector('[data-act=auth-go], [data-act=new-pass], [data-act=rec-go]')?.click(); });
 
 boot();
