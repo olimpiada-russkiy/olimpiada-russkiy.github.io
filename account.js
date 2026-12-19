@@ -94,9 +94,16 @@ const remote = {
   async recoverWithLink(link, password) {
     let text = link.trim();
     for (let k = 0; k < 3 && /%[0-9a-f]{2}/i.test(text); k++) { try { text = decodeURIComponent(text); } catch (e) { break; } }
-    const m = /[?&]token(?:_hash)?=([A-Za-z0-9_-]+)/.exec(text);
-    if (!m) throw new Error('Это не похоже на ссылку из письма. Скопируй ссылку «Reset password» целиком и вставь её сюда.');
-    const { data, error } = await sb.auth.verifyOtp({ token_hash: m[1], type: 'recovery' });
+    /* Вариант 1: адрес страницы, которая открылась после нажатия на ссылку (в нём уже есть ключи входа). */
+    const at = /[#&?]access_token=([^&\s]+)/.exec(text), rt2 = /[#&?]refresh_token=([^&\s]+)/.exec(text);
+    let data, error;
+    if (at && rt2) ({ data, error } = await sb.auth.setSession({ access_token: at[1], refresh_token: rt2[1] }));
+    else {
+      /* Вариант 2: сама ссылка из письма, скопированная без открытия. */
+      const m = /[?&]token(?:_hash)?=([A-Za-z0-9_-]+)/.exec(text);
+      if (!m) throw new Error('Это не похоже на нужный адрес. Скопируй адрес целиком и вставь его сюда.');
+      ({ data, error } = await sb.auth.verifyOtp({ token_hash: m[1], type: 'recovery' }));
+    }
     if (error) fail(error);
     const { error: e2 } = await sb.auth.updateUser({ password });
     if (e2) fail(e2);
@@ -167,9 +174,9 @@ function authScreen() {
     return '<h1>Новый пароль</h1><section class="card stack"><label class="field" for="auth-pass">Новый пароль<input type="password" id="auth-pass" autocomplete="new-password" minlength="6"></label>' + '<label class="row muted" for="auth-show"><input type="checkbox" id="auth-show" style="width:18px;height:18px"> Показать пароль</label>' + '<div id="auth-msg">' + authMsg + '</div><button type="button" class="btn" data-act="new-pass"' + (busy ? ' disabled' : '') + '>Сохранить пароль</button></section>';
   }
   if (authMode === 'recover') {
-    return '<h1>Сброс пароля</h1><section class="card stack"><p>Письмо отправлено на <b>' + esc(recoverEmail) + '</b>. Ссылку из письма <b>не открывай</b>, а скопируй:</p>' +
-      '<ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px"><li>Открой письмо «Reset your password».</li><li>Нажми и удерживай ссылку <b>Reset password</b>.</li><li>Выбери «Скопировать ссылку».</li><li>Вернись сюда и вставь её в поле ниже.</li></ol>' +
-      '<label class="field" for="rec-link">Ссылка из письма<textarea id="rec-link" style="min-height:84px" placeholder="https://…supabase.co/auth/v1/verify?token=…"></textarea></label>' +
+    return '<h1>Сброс пароля</h1><section class="card stack">' + (recoverEmail ? '<p class="msg ok">Письмо отправлено на <b>' + esc(recoverEmail) + '</b>.</p>' : '') +
+      '<ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px"><li>Открой письмо «Reset your password» и нажми <b>Reset password</b>.</li><li>Откроется страница «Сайт недоступен» – так и должно быть. Не закрывай её.</li><li>Скопируй адрес этой страницы: кнопка «Поделиться» → «Скопировать».</li><li>Вернись сюда и вставь адрес в поле ниже.</li></ol><p class="muted">Подойдёт и сама ссылка из письма, если скопировать её, не открывая.</p>' +
+      '<label class="field" for="rec-link">Скопированный адрес<textarea id="rec-link" style="min-height:84px" placeholder="http://localhost:3000/#access_token=…"></textarea></label>' +
       '<label class="field" for="auth-pass">Новый пароль<input type="password" id="auth-pass" autocomplete="new-password" minlength="6"></label>' +
       '<label class="row muted" for="auth-show"><input type="checkbox" id="auth-show" style="width:18px;height:18px"> Показать пароль</label>' +
       '<div id="auth-msg">' + authMsg + '</div><button type="button" class="btn" data-act="rec-go"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Подождите…' : 'Сохранить новый пароль') + '</button>' +
@@ -184,7 +191,7 @@ function authScreen() {
     '<label class="row muted" for="auth-show"><input type="checkbox" id="auth-show" style="width:18px;height:18px"> Показать пароль</label>' +
     (reg ? '<p class="muted">Пароль не короче 6 символов. Придумай свой и запиши его: если телефон предложит «надёжный пароль», ты его не запомнишь. После регистрации укажешь, кто ты: ученик или учитель.</p>' : '') +
     '<div id="auth-msg">' + authMsg + '</div><button type="button" class="btn" data-act="auth-go"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Подождите…' : reg ? 'Зарегистрироваться' : 'Войти') + '</button>' +
-    (!reg && !isDemo() ? '<button type="button" class="linkbtn" data-act="auth-reset">Забыли пароль?</button>' : '') + '</section>';
+    (!reg && !isDemo() ? '<button type="button" class="linkbtn" data-act="auth-reset">Забыли пароль?</button><button type="button" class="linkbtn" data-act="auth-have-mail">Письмо уже пришло – ввести новый пароль</button>' : '') + '</section>';
 }
 function teacherSelect(current) {
   if (!teachers.length) return '<p class="msg up">Пока нет зарегистрированных учителей. Учителя можно выбрать позже в кабинете.</p>';
@@ -293,6 +300,7 @@ function accountClick(act, el) {
     if (!/^\S+@\S+\.\S+$/.test(email)) return say('Сначала напиши свою почту в поле выше.'), true;
     run(async () => { await store.resetPassword(email); recoverEmail = email; authMode = 'recover'; authMsg = ''; });
   }
+  else if (act === 'auth-have-mail') { recoverEmail = ''; authMode = 'recover'; authMsg = ''; render(); }
   else if (act === 'rec-go') {
     const link = val('#rec-link'), pass = document.querySelector('#auth-pass').value;
     if (!link) return say('Вставь ссылку из письма.'), true;
